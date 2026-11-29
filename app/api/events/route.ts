@@ -74,30 +74,49 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as EventFormData;
 
+    console.log('[POST /api/events] Received body:', JSON.stringify(body));
+
     // Validate input
-    if (!body.title || !body.startDate) {
+    if (!body.title) {
       return NextResponse.json(
-        { error: 'Title and start date are required' },
+        { error: 'Title is required' },
         { status: 400 }
       );
     }
 
-    const result = db.prepare(
-      `INSERT INTO Event (title, description, startDate, endDate, userId, categoryId, locationId)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(
+    // Parse date strings from client (always strings after JSON serialization)
+    const startDate = new Date(body.startDate);
+    console.log('[POST /api/events] Parsed startDate:', startDate, 'isValid:', !isNaN(startDate.getTime()));
+    if (isNaN(startDate.getTime())) {
+      return NextResponse.json({ error: 'Invalid start date' }, { status: 400 });
+    }
+
+    let endDate: Date | null = null;
+    if (body.endDate && body.endDate !== '' && body.endDate !== 'null') {
+      endDate = new Date(body.endDate);
+      console.log('[POST /api/events] Parsed endDate:', endDate, 'isValid:', !isNaN(endDate.getTime()));
+      if (isNaN(endDate.getTime())) {
+        return NextResponse.json({ error: 'Invalid end date' }, { status: 400 });
+      }
+    }
+
+    const insert = db.prepare(`
+      INSERT INTO Event (id, title, description, startDate, endDate, userId, categoryId, locationId, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+
+    insert.run(
+      'evt_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),  // Generate unique id
       body.title,
       body.description || null,
-      body.startDate.toISOString(),
-      body.endDate ? body.endDate.toISOString() : null,
+      startDate.toISOString(),
+      endDate?.toISOString() || null,
       CURRENT_USER_ID,
       body.categoryId || null,
-      body.locationId || null
+      body.locationId || null,
+      new Date().toISOString()  // Add createdAt timestamp
     );
 
-    const eventId = result.lastInsertRowid as string;
-
-    // Fetch the created event with details
+    // Fetch the created event with details by matching title and date
     const event = db.prepare(`
       SELECT
         e.*,
@@ -108,8 +127,12 @@ export async function POST(request: Request) {
       FROM Event e
       LEFT JOIN Category c ON e.categoryId = c.id
       LEFT JOIN Location l ON e.locationId = l.id
-      WHERE e.id = ?
-    `).get(eventId) as any;
+      WHERE e.title = ? AND e.startDate = ?
+    `).get(body.title, startDate.toISOString()) as any;
+
+    if (!event) {
+      return NextResponse.json({ error: 'Event created but could not retrieve' }, { status: 500 });
+    }
 
     const formattedEvent = {
       ...event,

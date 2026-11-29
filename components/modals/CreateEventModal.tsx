@@ -63,14 +63,17 @@ export function CreateEventModal({ isOpen, onClose, onSave, defaultDate }: Creat
     setLoading(true);
 
     try {
+      // Build event data as ISO strings to avoid Date serialization issues
       const eventData = {
         title,
         description,
-        startDate: new Date(`${startDate}T${startTime}`),
-        endDate: endDate ? new Date(`${endDate}T${endTime}`) : null,
+        startDate: `${startDate}T${startTime}`,  // Send as string, not Date
+        endDate: endDate ? `${endDate}T${endTime}` : null,  // Send as string or null
         categoryId: categoryId || undefined,
         locationId: locationId || undefined,
       };
+
+      console.log('[Modal] Sending eventData:', eventData);
 
       await onSave(eventData);
       handleClose();

@@ -108,30 +108,58 @@ export async function GET(
 // POST /api/events
 export async function POST(request: Request) {
   try {
+    console.log('[POST /api/events via [id]/route] STARTED');
     const body = await request.json() as EventFormData;
+    console.log('[POST /api/events via [id]/route] Body:', JSON.stringify(body));
 
     // Validate input
-    if (!body.title || !body.startDate) {
+    if (!body.title) {
       return NextResponse.json(
-        { error: 'Title and start date are required' },
+        { error: 'Title is required' },
         { status: 400 }
       );
     }
 
-    const result = db.prepare(
-      `INSERT INTO Event (title, description, startDate, endDate, userId, categoryId, locationId)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      body.title,
-      body.description || null,
-      body.startDate.toISOString(),
-      body.endDate ? body.endDate.toISOString() : null,
-      CURRENT_USER_ID,
-      body.categoryId || null,
-      body.locationId || null
-    );
+    // Parse date strings from client (always strings after JSON serialization)
+    const startDate = new Date(body.startDate);
+    console.log('[POST /api/events via [id]/route] Parsed startDate:', startDate, 'isValid:', !isNaN(startDate.getTime()));
+    if (isNaN(startDate.getTime())) {
+      return NextResponse.json({ error: 'Invalid start date' }, { status: 400 });
+    }
 
-    const eventId = result.lastInsertRowid as string;
+    let endDate: Date | null = null;
+    if (body.endDate && body.endDate !== '' && body.endDate !== 'null') {
+      endDate = new Date(body.endDate);
+      console.log('[POST /api/events via [id]/route] Parsed endDate:', endDate, 'isValid:', !isNaN(endDate.getTime()));
+      if (isNaN(endDate.getTime())) {
+        return NextResponse.json({ error: 'Invalid end date' }, { status: 400 });
+      }
+    }
+
+    const insert = db.prepare(`
+      INSERT INTO Event (id, title, description, startDate, endDate, userId, categoryId, locationId, createdAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+
+    console.log('[POST /api/events via [id]/route] About to run INSERT...');
+    try {
+      const res = insert.run(
+        'evt_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),  // Generate unique id
+        body.title,
+        body.description || null,
+        startDate.toISOString(),
+        endDate?.toISOString() || null,
+        CURRENT_USER_ID,
+        body.categoryId || null,
+        body.locationId || null,
+        new Date().toISOString()
+      );
+      console.log('[POST /api/events via [id]/route] INSERT result:', res);
+    } catch (dbErr) {
+      console.error('[POST /api/events via [id]/route] DB error:', dbErr);
+      return NextResponse.json({ error: `Database error: ${dbErr.message}` }, { status: 500 });
+    }
+
+    console.log('[POST /api/events via [id]/route] INSERT completed');
 
     // Fetch the created event with details
     const event = db.prepare(`
@@ -144,8 +172,13 @@ export async function POST(request: Request) {
       FROM Event e
       LEFT JOIN Category c ON e.categoryId = c.id
       LEFT JOIN Location l ON e.locationId = l.id
-      WHERE e.id = ?
-    `).get(eventId) as any;
+      WHERE e.title = ? AND e.startDate = ?
+    `).get(body.title, startDate.toISOString()) as any;
+
+    if (!event) {
+      console.error('[POST /api/events via [id]/route] Could not fetch created event');
+      return NextResponse.json({ error: 'Event created but could not retrieve' }, { status: 500 });
+    }
 
     const formattedEvent = {
       ...event,
@@ -201,21 +234,33 @@ export async function PUT(
     const updateFields: string[] = [];
     const values: any[] = [];
 
-    if (body.title !== undefined) {
-      updateFields.push('title = ?');
-      values.push(body.title);
+    // Handle date parsing for both Date objects and ISO strings
+    if (body.startDate !== undefined) {
+      const startDate = body.startDate instanceof Date
+        ? body.startDate
+        : new Date(body.startDate);
+      if (isNaN(startDate.getTime())) {
+        return NextResponse.json({ error: 'Invalid start date' }, { status: 400 });
+      }
+      updateFields.push('startDate = ?');
+      values.push(startDate.toISOString());
     }
     if (body.description !== undefined) {
       updateFields.push('description = ?');
       values.push(body.description);
     }
-    if (body.startDate !== undefined) {
-      updateFields.push('startDate = ?');
-      values.push(body.startDate.toISOString());
-    }
-    if (body.endDate !== undefined) {
+    if (body.endDate !== undefined && body.endDate !== null) {
+      const endDate = body.endDate instanceof Date
+        ? body.endDate
+        : new Date(body.endDate);
+      if (isNaN(endDate.getTime())) {
+        return NextResponse.json({ error: 'Invalid end date' }, { status: 400 });
+      }
       updateFields.push('endDate = ?');
-      values.push(body.endDate ? body.endDate.toISOString() : null);
+      values.push(endDate.toISOString());
+    } else if (body.endDate === null) {
+      updateFields.push('endDate = ?');
+      values.push(null);
     }
     if (body.categoryId !== undefined) {
       updateFields.push('categoryId = ?');
