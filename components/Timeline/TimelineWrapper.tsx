@@ -329,8 +329,45 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
   }
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
+    <div className="relative">
+      {/* Year view - colored month backgrounds as CSS grid */}
+      {scale === 'year' && (
+        <div
+          className="absolute inset-0"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(12, 1fr)`,
+            zIndex: 0,
+            pointerEvents: 'none',
+            top: '56px'  // Below the scale selector
+          }}
+        >
+          {MONTH_COLORS.map((color, index) => (
+            <div key={index} className="relative flex items-center justify-center">
+              <div
+                style={{
+                  backgroundColor: color,
+                  opacity: 0.6,
+                  height: '100%',
+                  width: '100%'
+                }}
+              />
+              <span
+                className="absolute top-[32%] text-2xl font-bold text-white"
+                style={{
+                  textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
+                  zIndex: 1
+                }}
+              >
+                {index + 1}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Scale selector */}
+      <div className="mb-3 flex flex-wrap items-center gap-3" style={{ zIndex: 10, position: 'relative' }}>
         <span className="text-sm font-medium text-gray-700">Time scale</span>
         <div className="inline-flex overflow-hidden rounded-md border border-gray-300">
           {SCALES.map((s) => (
@@ -351,51 +388,17 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
         </div>
       </div>
 
-      <div className="relative" style={{ zIndex: 1 }}>
-        {/* Year view - colored month backgrounds as CSS grid */}
-        {scale === 'year' && (
-          <div
-            className="absolute inset-0 top-[56px]"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(12, 1fr)`,
-              zIndex: 0,
-              pointerEvents: 'none'
-            }}
-          >
-            {MONTH_COLORS.map((color, index) => (
-              <div key={index} className="relative flex items-center justify-center">
-                <div
-                  style={{
-                    backgroundColor: color,
-                    opacity: 0.5,
-                    height: '100%',
-                    width: '100%'
-                  }}
-                />
-                <span
-                  className="absolute top-[32%] text-2xl font-bold text-white"
-                  style={{
-                    textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-                    zIndex: 1
-                  }}
-                >
-                  {index + 1}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+      {/* Legend */}
+      {scale === 'year' && (
+        <div
+          className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow"
+          style={{ zIndex: 10, top: 'auto' }}
+        >
+          {new Date().getFullYear()} Months
+        </div>
+      )}
 
-        {/* Legend */}
-        {scale === 'year' && (
-          <div
-            className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow"
-            style={{ zIndex: 10 }}
-          >
-            {new Date().getFullYear()} Months
-          </div>
-        )}
+      <div className="relative" style={{ zIndex: 5 }}>
         <div
           ref={containerRef}
           className="timeline-container"
@@ -403,9 +406,8 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
             width: '100%',
             height: '500px',
             border: '1px solid #ccc',
-            background: 'transparent',
-            position: 'relative',
-            zIndex: 2
+            background: '#fff',
+            position: 'relative'
           }}
         />
         {status === 'loading' && (
