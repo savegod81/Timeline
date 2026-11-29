@@ -354,114 +354,75 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
       </div>
 
       <div className="relative" style={{ zIndex: 5 }}>
-        {/* Year view - colored month background bands */}
-        {scale === 'year' && (
-          <>
-            {/* Month number labels overlay */}
-            <div
-              className="absolute inset-0"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: `repeat(12, 1fr)`,
-                zIndex: 3,
-                top: '64px',
-                pointerEvents: 'none'
-              }}
-            >
-              {MONTH_COLORS.map((_, index) => (
-                <div
-                  key={index}
-                  className="relative flex items-center justify-center"
-                  style={{ width: '100%' }}
-                >
+        {/* Timeline container wrapper with background */}
+        <div
+          className="timeline-wrapper"
+          style={{
+            width: '100%',
+            height: '564px', // 500 + 64 for header
+            position: 'relative',
+            background: scale === 'year' ? `linear-gradient(to right,
+              #FF6B6B ${0/12*100}% calc(1/12*100 - 0.5%),
+              #4ECDC4 ${1/12*100}% calc(2/12*100 - 0.5%),
+              #45B7D1 ${2/12*100}% calc(3/12*100 - 0.5%),
+              #96CEB4 ${3/12*100}% calc(4/12*100 - 0.5%),
+              #FFEAA7 ${4/12*100}% calc(5/12*100 - 0.5%),
+              #DDA0DD ${5/12*100}% calc(6/12*100 - 0.5%),
+              #98D8C8 ${6/12*100}% calc(7/12*100 - 0.5%),
+              #F7DC6F ${7/12*100}% calc(8/12*100 - 0.5%),
+              #BB8FCE ${8/12*100}% calc(9/12*100 - 0.5%),
+              #F1948A ${9/12*100}% calc(10/12*100 - 0.5%),
+              #85C1E9 ${10/12*100}% calc(11/12*100 - 0.5%),
+              #82E0AA ${11/12*100}% 100%)` : '#fff'
+          }}
+        >
+          {scale === 'year' && (
+            <>
+              {/* Month numbers */}
+              <div style={{ position: 'absolute', top: '64px', left: '0', right: '0', height: '440px', pointerEvents: 'none' }}>
+                {MONTH_COLORS.map((_, index) => (
                   <span
-                    className="absolute text-xl font-bold text-white"
+                    key={`label-${index}`}
                     style={{
-                      left: '50%',
-                      top: '40%',
+                      position: 'absolute',
+                      left: `${(index + 0.5) * (100/12)}%`,
+                      top: '50%',
                       transform: 'translate(-50%, -50%)',
+                      fontSize: '24px',
+                      fontWeight: 'bold',
+                      color: '#fff',
                       textShadow: '2px 2px 4px rgba(0,0,0,0.5)'
                     }}
                   >
                     {index + 1}
                   </span>
-                </div>
-              ))}
+                ))}
+              </div>
+
+              {/* Legend */}
+              <div className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow" style={{ zIndex: 10 }}>
+                2026 Months
+              </div>
+            </>
+          )}
+
+          {/* Timeline container */}
+          <div
+            ref={containerRef}
+            className="timeline-container"
+            style={{
+              width: '100%',
+              height: '500px',
+              border: '1px solid #ccc',
+              background: 'transparent'
+            }}
+          />
+          {status === 'loading' && (
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500">
+              Loading timeline...
             </div>
-
-            {/* Legend */}
-            <div
-              className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow"
-              style={{ zIndex: 10 }}
-            >
-              2026 Months
-            </div>
-
-            {/* Colored month bands behind timeline canvas */}
-            <div
-              className="absolute inset-0"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: `repeat(12, 1fr)`,
-                zIndex: 1,
-                top: '64px'
-              }}
-            >
-              {MONTH_COLORS.map((color, index) => (
-                <div key={index} style={{ backgroundColor: color, opacity: 0.7, width: '100%', height: '100%' }} />
-              ))}
-            </div>
-
-            {/* Month separator lines */}
-            <div
-              className="absolute inset-0"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: `repeat(12, 1fr)`,
-                zIndex: 2,
-                top: '64px'
-              }}
-            >
-              {Array.from({ length: 13 }).map((_, i) => (
-                <div key={i} style={{ borderRight: '1px solid rgba(0,0,0,0.3)', height: '100%' }} />
-              ))}
-            </div>
-
-            {/* Colored month number labels on top of bands */}
-            {MONTH_COLORS.map((_, index) => (
-              <span
-                key={`label-${index}`}
-                className="absolute text-xl font-bold text-white"
-                style={{
-                  left: `${((index + 0.5) / 12) * 100}%`,
-                  top: '40%',
-                  transform: 'translate(-50%, -50%)',
-                  textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-                  zIndex: 4,
-                  gridColumnStart: index + 1
-                }}
-              >
-                {index + 1}
-              </span>
-            ))}
-          </>
-        )}
-
-        <div
-          ref={containerRef}
-          className="timeline-container"
-          style={{
-            width: '100%',
-            height: '500px',
-            border: '1px solid #ccc',
-            background: '#fff'
-          }}
-        />
-        {status === 'loading' && (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500">
-            Loading timeline...
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
