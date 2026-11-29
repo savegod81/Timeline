@@ -394,7 +394,7 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
           className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow"
           style={{ zIndex: 10, top: 'auto' }}
         >
-          {new Date().getFullYear()} Months
+          2026 Months
         </div>
       )}
 
