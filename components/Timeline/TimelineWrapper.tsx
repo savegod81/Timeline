@@ -351,7 +351,7 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative" style={{ zIndex: 1 }}>
         {/* Year view - colored month backgrounds as CSS grid */}
         {scale === 'year' && (
           <div
@@ -359,7 +359,8 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
             style={{
               display: 'grid',
               gridTemplateColumns: `repeat(12, 1fr)`,
-              zIndex: 1
+              zIndex: 0,
+              pointerEvents: 'none'
             }}
           >
             {MONTH_COLORS.map((color, index) => (
@@ -367,13 +368,17 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
                 <div
                   style={{
                     backgroundColor: color,
-                    opacity: 0.45,
-                    height: '100%'
+                    opacity: 0.5,
+                    height: '100%',
+                    width: '100%'
                   }}
                 />
                 <span
                   className="absolute top-[32%] text-2xl font-bold text-white"
-                  style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}
+                  style={{
+                    textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
+                    zIndex: 1
+                  }}
                 >
                   {index + 1}
                 </span>
@@ -394,7 +399,14 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
         <div
           ref={containerRef}
           className="timeline-container"
-          style={{ width: '100%', height: '500px', border: '1px solid #ccc', background: '#fff' }}
+          style={{
+            width: '100%',
+            height: '500px',
+            border: '1px solid #ccc',
+            background: 'transparent',
+            position: 'relative',
+            zIndex: 2
+          }}
         />
         {status === 'loading' && (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500">
