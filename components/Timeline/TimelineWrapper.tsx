@@ -117,71 +117,72 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
         '', '', '', color, null
       );
 
-      // Override the decorate method for custom rendering
-      const originalDecorate = event.decorate.bind(event);
-      event.decorate = function (canvas: HTMLCanvasElement, id: string) {
-        const ctx = canvas.getContext('2d');
-        if (!ctx || !event) return;
+      // Override the decorate method for custom rendering (if it exists)
+      if (event.decorate) {
+        event.decorate = function (canvas: HTMLCanvasElement, id: string) {
+          const ctx = canvas.getContext('2d');
+          if (!ctx || !event) return;
 
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        if (isOneDayEvent) {
-          // One-day event: red bubble
-          const centerY = canvas.height / 2;
-          const pixelBound0 = event.getPixelBound(0);
-          const pixelBound1 = event.getPixelBound(1);
-          const left = pixelBound0 ? pixelBound0.left : 0;
-          const right = pixelBound1 ? pixelBound1.right : canvas.width;
-          const radius = Math.max(10, (right - left) / 2 + 4);
+          if (isOneDayEvent) {
+            // One-day event: red bubble
+            const centerY = canvas.height / 2;
+            const pixelBound0 = event.getPixelBound(0);
+            const pixelBound1 = event.getPixelBound(1);
+            const left = pixelBound0 ? pixelBound0.left : 0;
+            const right = pixelBound1 ? pixelBound1.right : canvas.width;
+            const radius = Math.max(10, (right - left) / 2 + 4);
 
-          ctx.beginPath();
-          ctx.arc(centerY, centerY, radius, 0, Math.PI * 2);
-          ctx.fillStyle = '#FF6B6B';
-          ctx.fill();
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 2;
-          ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(centerY, centerY, radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#FF6B6B';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
 
-          // Title text if space allows
-          const title = event.getTitle() || '';
-          if (radius > 12 && title) {
-            ctx.fillStyle = '#fff';
-            ctx.font = 'bold 10px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            const shortTitle = title.substring(0, 8);
-            ctx.fillText(shortTitle, centerY, centerY);
+            // Title text if space allows
+            const title = event.getTitle() || '';
+            if (radius > 12 && title) {
+              ctx.fillStyle = '#fff';
+              ctx.font = 'bold 10px Arial';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              const shortTitle = title.substring(0, 8);
+              ctx.fillText(shortTitle, centerY, centerY);
+            }
+          } else {
+            // Duration event: colored bar
+            const pixelBound0 = event.getPixelBound(0);
+            const pixelBound1 = event.getPixelBound(1);
+            const bounds = pixelBound0 ? pixelBound0.left : 0;
+            const right = pixelBound1 ? pixelBound1.right : canvas.width;
+            const width = right - bounds;
+            const centerY = canvas.height / 2;
+            const barHeight = Math.min(30, canvas.height * 0.6);
+
+            ctx.beginPath();
+            ctx.roundRect(bounds, centerY - barHeight / 2, width, barHeight, 4);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Title text if space allows
+            const title = event.getTitle() || '';
+            if (width > 50 && title) {
+              ctx.fillStyle = '#fff';
+              ctx.font = 'bold 10px Arial';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              const shortTitle = title.substring(0, 12);
+              ctx.fillText(shortTitle, bounds + width / 2, centerY);
+            }
           }
-        } else {
-          // Duration event: colored bar
-          const pixelBound0 = event.getPixelBound(0);
-          const pixelBound1 = event.getPixelBound(1);
-          const bounds = pixelBound0 ? pixelBound0.left : 0;
-          const right = pixelBound1 ? pixelBound1.right : canvas.width;
-          const width = right - bounds;
-          const centerY = canvas.height / 2;
-          const barHeight = Math.min(30, canvas.height * 0.6);
-
-          ctx.beginPath();
-          ctx.roundRect(bounds, centerY - barHeight / 2, width, barHeight, 4);
-          ctx.fillStyle = color;
-          ctx.fill();
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-
-          // Title text if space allows
-          const title = event.getTitle() || '';
-          if (width > 50 && title) {
-            ctx.fillStyle = '#fff';
-            ctx.font = 'bold 10px Arial';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            const shortTitle = title.substring(0, 12);
-            ctx.fillText(shortTitle, bounds + width / 2, centerY);
-          }
-        }
-      };
+        };
+      }
 
       source.add(event);
     });
