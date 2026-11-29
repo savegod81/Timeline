@@ -2,8 +2,16 @@
 // One-day events: red circle/bubble centered on the date
 // Duration events: blue bar spanning from start to end
 
+declare const T: any; // Simile Timeline global type declaration
+
 export function createEventDecorator() {
-  class EventDecorator extends T.EventDecorator {
+  class EventDecorator {
+    private _source: any;
+
+    constructor(source: any) {
+      this._source = source;
+    }
+
     renderOneDayEvent(canvas: HTMLCanvasElement, event: any) {
       const ctx = canvas.getContext('2d');
       if (!ctx || !event) return;
@@ -113,17 +121,14 @@ export function createEventDecorator() {
     }
 
     getLabelWidth(label: any) {
-      // Override label width for better spacing
       return 0;
     }
 
     renderLabels(canvas: HTMLCanvasElement, event: any, time: any, visibleArea: any) {
-      // Skip default labels - we use custom decoration
       return false;
     }
 
     getLabelHeight(event: any, pixelTop: number, scale: any) {
-      // Use minimal label height
       return 0;
     }
   }
