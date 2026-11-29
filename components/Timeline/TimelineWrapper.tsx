@@ -3,15 +3,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 // Simile Timeline (classic 2.x) is vendored under public/timeline (see README.txt).
-// bundle.js does NOT declare the `Timeline` global itself — the MIT loader normally
-// creates `Timeline` and `Timeline.Platform` first. We recreate that scaffolding,
-// then load the library + English locale, and only build the timeline once
-// bundle.js has actually finished loading (no race). Each band is centered on today
-// via the `date` option (Simile maps it to `centersOn`).
 const LIB_BASE = '/timeline';
 const LIB_FILES = ['bundle.js', 'strings-en.js', 'labellers-en.js'];
 
 type ScaleKey = 'year' | 'month' | 'week' | 'day';
+
+// Distinct colors for each month - fully opaque backgrounds
+const MONTH_COLORS = [
+  '#FF6B6B', // Jan - Red
+  '#4ECDC4', // Feb - Teal
+  '#45B7D1', // Mar - Blue
+  '#96CEB4', // Apr - Green
+  '#FFEAA7', // May - Yellow
+  '#DDA0DD', // Jun - Purple
+  '#98D8C8', // Jul - Mint
+  '#F7DC6F', // Aug - Gold
+  '#BB8FCE', // Sep - Lavender
+  '#F1948A', // Oct - Salmon
+  '#85C1E9', // Nov - Sky Blue
+  '#82E0AA'  // Dec - Emerald
+];
 
 interface ScaleConfig {
   key: ScaleKey;
@@ -22,8 +33,7 @@ interface ScaleConfig {
   ovPx: number;   // overview band intervalPixels
 }
 
-// Primary band zoom + a coarser overview band for context. "Day" shows days
-// within the month while the overview band shows the month.
+// Primary band zoom + a coarser overview band for context
 const SCALES: ScaleConfig[] = [
   { key: 'year',  label: 'Year',  unit: 'YEAR',  px: 400, ovUnit: 'YEAR',  ovPx: 400 },
   { key: 'month', label: 'Month', unit: 'MONTH', px: 100, ovUnit: 'YEAR',  ovPx: 300 },
@@ -67,7 +77,6 @@ function loadTimelineLib(): Promise<any> {
       }
       win.Timeline.Platform.clientLocale = 'en';
       win.Timeline.Platform.serverLocale = 'en';
-      // Icon / copyright images live on the CDN; degrade gracefully if offline.
       win.Timeline.urlPrefix = 'https://simile.mit.edu/timeline/api/';
       return win.Timeline;
     })();
@@ -90,9 +99,9 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
   const sourceRef = useRef<any>(null);
   const eventsRef = useRef(events);
   const onDateClickRef = useRef(onDateClick);
-  const builtScaleRef = useRef<ScaleKey>('month');
-  const scaleRef = useRef<ScaleKey>('month');
-  const [scale, setScale] = useState<ScaleKey>('month');
+  const builtScaleRef = useRef<ScaleKey>('year');
+  const scaleRef = useRef<ScaleKey>('year');
+  const [scale, setScale] = useState<ScaleKey>('year');
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
 
@@ -109,7 +118,6 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
     eventsRef.current.forEach((ev) => {
       const start = new Date(ev.startDate);
       const end = ev.endDate ? new Date(ev.endDate) : start;
-      // Signature: (start, end, latestStart, earliestEnd, instant, text, description, ...)
       source.add(new T.DefaultEventSource.Event(
         start, end, null, null, false,
         ev.title || '', ev.description || '',
@@ -186,6 +194,82 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
     renderEvents();
   }, [attachListeners, renderEvents]);
 
+  // Add colored vertical bands for each month in Year view
+  const addYearBackgrounds = useCallback((container: HTMLElement) => {
+    if (!container || !timelineRef.current) return;
+
+    console.log('[addYearBackgrounds] Called');
+
+    // Clear existing color bands first
+    document.querySelectorAll('.month-color-band').forEach(el => el.remove());
+
+    const percentage = 100 / 12;
+
+    MONTH_COLORS.forEach((color, monthIndex) => {
+      const bandWidth = percentage - (percentage/8);
+
+      // Create the colored background band for this month
+      const monthBand = document.createElement('div');
+      monthBand.className = 'month-color-band';
+      monthBand.style.cssText = `
+        position: absolute;
+        top: 0;
+        left: ${monthIndex * percentage}%;
+        width: ${bandWidth}%;
+        height: 100%;
+        background-color: ${color};
+        opacity: 0.6;
+        pointer-events: none;
+      `;
+
+      // Add month number label on top of the colored band
+      const monthLabel = document.createElement('div');
+      monthLabel.className = 'month-number-label';
+      monthLabel.style.cssText = `
+        position: absolute;
+        top: 35%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 18px;
+        font-weight: bold;
+        color: #fff;
+        text-shadow: 1px 1px 3px rgba(0,0,0,0.5);
+        background-color: rgba(0,0,0,0.2);
+        padding: 8px 12px;
+        border-radius: 6px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+      `;
+      monthLabel.textContent = `${monthIndex + 1}`;
+
+      monthBand.appendChild(monthLabel);
+      container.appendChild(monthBand);
+    });
+
+    // Add legend at bottom
+    const legend = document.createElement('div');
+    legend.className = 'year-legend';
+    legend.style.cssText = `
+      position: absolute;
+      bottom: 5px;
+      left: 10px;
+      font-size: 13px;
+      color: #333;
+      background: rgba(255,255,255,0.95);
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-weight: bold;
+    `;
+    legend.textContent = `${new Date().getFullYear()} Months`;
+    container.appendChild(legend);
+
+    console.log('[addYearBackgrounds] Created bands');
+  }, []);
+
+  // Remove year background colors when leaving Year mode (obsolete - using React conditional rendering)
+  const clearYearBackgrounds = useCallback((_container: HTMLElement) => {
+    // No-op - colors are now rendered via React conditional rendering
+  }, []);
+
   // Build the timeline once the library is ready; tear down on unmount.
   useEffect(() => {
     let disposed = false;
@@ -200,6 +284,30 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
       });
     return () => { disposed = true; disposeTimeline(); };
   }, [buildTimeline, disposeTimeline]);
+
+  // Handle background colors when scale changes - more aggressive timing
+  useEffect(() => {
+    const container = containerRef.current;
+    console.log('[color useEffect] scale changed to:', scale, 'container:', !!container, 'timeline:', !!timelineRef.current);
+
+    if (scale === 'year') {
+      // Try multiple times with increasing delays
+      setTimeout(() => {
+        console.log('[color useEffect] Attempt 1 at adding backgrounds');
+        addYearBackgrounds(container!);
+      }, 100);
+      setTimeout(() => {
+        console.log('[color useEffect] Attempt 2 at adding backgrounds');
+        addYearBackgrounds(container!);
+      }, 500);
+      setTimeout(() => {
+        console.log('[color useEffect] Attempt 3 at adding backgrounds');
+        addYearBackgrounds(container!);
+      }, 1000);
+    } else {
+      if (container) clearYearBackgrounds(container);
+    }
+  }, [scale, addYearBackgrounds, clearYearBackgrounds]);
 
   // Rebuild when the user switches the time scale.
   useEffect(() => {
@@ -244,6 +352,45 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
       </div>
 
       <div className="relative">
+        {/* Year view - colored month backgrounds as CSS grid */}
+        {scale === 'year' && (
+          <div
+            className="absolute inset-0 top-[56px]"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(12, 1fr)`,
+              zIndex: 1
+            }}
+          >
+            {MONTH_COLORS.map((color, index) => (
+              <div key={index} className="relative flex items-center justify-center">
+                <div
+                  style={{
+                    backgroundColor: color,
+                    opacity: 0.45,
+                    height: '100%'
+                  }}
+                />
+                <span
+                  className="absolute top-[32%] text-2xl font-bold text-white"
+                  style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}
+                >
+                  {index + 1}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Legend */}
+        {scale === 'year' && (
+          <div
+            className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow"
+            style={{ zIndex: 10 }}
+          >
+            {new Date().getFullYear()} Months
+          </div>
+        )}
         <div
           ref={containerRef}
           className="timeline-container"
