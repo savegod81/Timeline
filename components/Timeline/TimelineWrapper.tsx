@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MONTH_COLORS } from './colors';
 import { MonthBackground } from './MonthBackground';
+import { createEventDecorator } from './EventDecorator';
 
 // Simile Timeline (classic 2.x) is vendored under public/timeline (see README.txt).
 const LIB_BASE = '/timeline';
@@ -104,86 +105,23 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
     if (!T || !source || !tl) return;
     source.clear();
 
+    // Apply custom event decorator
+    const EventDecorator = createEventDecorator();
+    T.DefaultEventSource.prototype.setEventDecorator = function(decorator: any) {
+      this.decorator = new decorator(this);
+    };
+
     eventsRef.current.forEach((ev) => {
       const start = new Date(ev.startDate);
       const end = ev.endDate ? new Date(ev.endDate) : start;
-      const isOneDayEvent = start.toDateString() === end.toDateString();
       const color = ev.category?.color || '#45B7D1';
 
-      // Create event with inline style based on event type
+      // Create event - SimpleEventSource will use the decorator for rendering
       const event = new T.DefaultEventSource.Event(
         start, end, null, null, false,
         ev.title || '', ev.description || '',
         '', '', '', color, null
       );
-
-      // Override the decorate method for custom rendering (if it exists)
-      if (event.decorate) {
-        event.decorate = function (canvas: HTMLCanvasElement, id: string) {
-          const ctx = canvas.getContext('2d');
-          if (!ctx || !event) return;
-
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-          if (isOneDayEvent) {
-            // One-day event: red bubble
-            const centerY = canvas.height / 2;
-            const pixelBound0 = event.getPixelBound(0);
-            const pixelBound1 = event.getPixelBound(1);
-            const left = pixelBound0 ? pixelBound0.left : 0;
-            const right = pixelBound1 ? pixelBound1.right : canvas.width;
-            const radius = Math.max(10, (right - left) / 2 + 4);
-
-            ctx.beginPath();
-            ctx.arc(centerY, centerY, radius, 0, Math.PI * 2);
-            ctx.fillStyle = '#FF6B6B';
-            ctx.fill();
-            ctx.strokeStyle = '#fff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Title text if space allows
-            const title = event.getTitle() || '';
-            if (radius > 12 && title) {
-              ctx.fillStyle = '#fff';
-              ctx.font = 'bold 10px Arial';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              const shortTitle = title.substring(0, 8);
-              ctx.fillText(shortTitle, centerY, centerY);
-            }
-          } else {
-            // Duration event: colored bar
-            const pixelBound0 = event.getPixelBound(0);
-            const pixelBound1 = event.getPixelBound(1);
-            const bounds = pixelBound0 ? pixelBound0.left : 0;
-            const right = pixelBound1 ? pixelBound1.right : canvas.width;
-            const width = right - bounds;
-            const centerY = canvas.height / 2;
-            const barHeight = Math.min(30, canvas.height * 0.6);
-
-            ctx.beginPath();
-            ctx.roundRect(bounds, centerY - barHeight / 2, width, barHeight, 4);
-            ctx.fillStyle = color;
-            ctx.fill();
-            ctx.strokeStyle = '#fff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Title text if space allows
-            const title = event.getTitle() || '';
-            if (width > 50 && title) {
-              ctx.fillStyle = '#fff';
-              ctx.font = 'bold 10px Arial';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              const shortTitle = title.substring(0, 12);
-              ctx.fillText(shortTitle, bounds + width / 2, centerY);
-            }
-          }
-        };
-      }
-
       source.add(event);
     });
 
