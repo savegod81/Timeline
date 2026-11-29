@@ -354,53 +354,38 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
       </div>
 
       <div className="relative" style={{ zIndex: 5 }}>
-        {/* Year view - colored month backgrounds as CSS grid */}
+        {/* Year view - colored month background bands */}
         {scale === 'year' && (
           <>
-            {/* Background color bands - sits at the back behind timeline canvas */}
+            {/* Month number labels overlay */}
             <div
               className="absolute inset-0"
               style={{
                 display: 'grid',
                 gridTemplateColumns: `repeat(12, 1fr)`,
-                zIndex: -1,
-                top: '64px'
-              }}
-            >
-              {MONTH_COLORS.map((color, index) => (
-                <div key={index} className="relative flex items-center justify-center">
-                  <div
-                    style={{
-                      backgroundColor: color,
-                      opacity: 0.8,
-                      height: '100%',
-                      width: '100%'
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-
-            {/* Month number labels */}
-            <div
-              className="absolute inset-0"
-              style={{
-                zIndex: 2,
-                top: '64px'
+                zIndex: 3,
+                top: '64px',
+                pointerEvents: 'none'
               }}
             >
               {MONTH_COLORS.map((_, index) => (
-                <span
+                <div
                   key={index}
-                  className="absolute top-[32%] text-2xl font-bold text-white"
-                  style={{
-                    left: `${(index / 12) * 100}%`,
-                    transform: 'translateX(-50%)',
-                    textShadow: '2px 2px 4px rgba(0,0,0,0.5)'
-                  }}
+                  className="relative flex items-center justify-center"
+                  style={{ width: '100%' }}
                 >
-                  {index + 1}
-                </span>
+                  <span
+                    className="absolute text-xl font-bold text-white"
+                    style={{
+                      left: '50%',
+                      top: '40%',
+                      transform: 'translate(-50%, -50%)',
+                      textShadow: '2px 2px 4px rgba(0,0,0,0.5)'
+                    }}
+                  >
+                    {index + 1}
+                  </span>
+                </div>
               ))}
             </div>
 
@@ -411,6 +396,54 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
             >
               2026 Months
             </div>
+
+            {/* Colored month bands behind timeline canvas */}
+            <div
+              className="absolute inset-0"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(12, 1fr)`,
+                zIndex: 1,
+                top: '64px'
+              }}
+            >
+              {MONTH_COLORS.map((color, index) => (
+                <div key={index} style={{ backgroundColor: color, opacity: 0.7, width: '100%', height: '100%' }} />
+              ))}
+            </div>
+
+            {/* Month separator lines */}
+            <div
+              className="absolute inset-0"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(12, 1fr)`,
+                zIndex: 2,
+                top: '64px'
+              }}
+            >
+              {Array.from({ length: 13 }).map((_, i) => (
+                <div key={i} style={{ borderRight: '1px solid rgba(0,0,0,0.3)', height: '100%' }} />
+              ))}
+            </div>
+
+            {/* Colored month number labels on top of bands */}
+            {MONTH_COLORS.map((_, index) => (
+              <span
+                key={`label-${index}`}
+                className="absolute text-xl font-bold text-white"
+                style={{
+                  left: `${((index + 0.5) / 12) * 100}%`,
+                  top: '40%',
+                  transform: 'translate(-50%, -50%)',
+                  textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
+                  zIndex: 4,
+                  gridColumnStart: index + 1
+                }}
+              >
+                {index + 1}
+              </span>
+            ))}
           </>
         )}
 
