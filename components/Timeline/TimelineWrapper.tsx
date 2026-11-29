@@ -342,7 +342,7 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
       <div className="relative" style={{ zIndex: 5 }}>
         {/* Timeline container wrapper */}
         <div className="timeline-wrapper">
-          {scale === 'year' && <MonthBackground />}
+          {(scale === 'year' || scale === 'day') && <MonthBackground scale={scale} />}
 
           {/* Timeline container */}
           <div
