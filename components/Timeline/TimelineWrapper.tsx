@@ -130,7 +130,8 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
   const attachListeners = useCallback((tl: any, container: HTMLElement) => {
     const onResize = () => tl.layout();
     window.addEventListener('resize', onResize);
-    const onClick = (e: MouseEvent) => {
+    // Changed from single click to double click for event creation
+    const onDoubleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const bandEl = target.closest('.timeline-band') as HTMLElement | null;
       if (!bandEl || !container.contains(target)) return;
@@ -138,10 +139,10 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
       const x = e.clientX - bandEl.getBoundingClientRect().left;
       onDateClickRef.current(band.pixelOffsetToDate(band.getViewOffset() + x));
     };
-    container.addEventListener('click', onClick);
+    container.addEventListener('dblclick', onDoubleClick);
     (container as any).__timelineCleanup = () => {
       window.removeEventListener('resize', onResize);
-      container.removeEventListener('click', onClick);
+      container.removeEventListener('dblclick', onDoubleClick);
     };
   }, []);
 
@@ -355,48 +356,62 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
       <div className="relative" style={{ zIndex: 5 }}>
         {/* Year view - colored month backgrounds as CSS grid */}
         {scale === 'year' && (
-          <div
-            className="absolute inset-0"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(12, 1fr)`,
-              zIndex: 1,
-              pointerEvents: 'none',
-              top: '64px'  // Below the scale selector header
-            }}
-          >
-            {MONTH_COLORS.map((color, index) => (
-              <div key={index} className="relative flex items-center justify-center">
-                <div
-                  style={{
-                    backgroundColor: color,
-                    opacity: 0.8,
-                    height: '100%',
-                    width: '100%'
-                  }}
-                />
+          <>
+            {/* Background color bands - sits at the back behind timeline canvas */}
+            <div
+              className="absolute inset-0"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(12, 1fr)`,
+                zIndex: -1,
+                top: '64px'
+              }}
+            >
+              {MONTH_COLORS.map((color, index) => (
+                <div key={index} className="relative flex items-center justify-center">
+                  <div
+                    style={{
+                      backgroundColor: color,
+                      opacity: 0.8,
+                      height: '100%',
+                      width: '100%'
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Month number labels */}
+            <div
+              className="absolute inset-0"
+              style={{
+                zIndex: 2,
+                top: '64px'
+              }}
+            >
+              {MONTH_COLORS.map((_, index) => (
                 <span
+                  key={index}
                   className="absolute top-[32%] text-2xl font-bold text-white"
                   style={{
-                    textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-                    zIndex: 2
+                    left: `${(index / 12) * 100}%`,
+                    transform: 'translateX(-50%)',
+                    textShadow: '2px 2px 4px rgba(0,0,0,0.5)'
                   }}
                 >
                   {index + 1}
                 </span>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
 
-        {/* Legend */}
-        {scale === 'year' && (
-          <div
-            className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow"
-            style={{ zIndex: 10 }}
-          >
-            2026 Months
-          </div>
+            {/* Legend */}
+            <div
+              className="absolute bottom-2 left-3 text-sm font-bold px-4 py-2 rounded bg-white/90 shadow"
+              style={{ zIndex: 10 }}
+            >
+              2026 Months
+            </div>
+          </>
         )}
 
         <div
