@@ -1,6 +1,6 @@
 'use client';
 
-import { MONTH_COLORS } from './TimelineWrapper';
+import { MONTH_COLORS } from './colors';
 
 export function MonthBackground() {
   // Calculate percentages for gradient stops (8.33% per month)
