@@ -12,15 +12,36 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* Always use a light (white) background, regardless of OS dark mode. */
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Timeline Styles */
+.timeline-container {
+  font-family: Arial, sans-serif;
+  user-select: none;
+}
+
+.timeline-band {
+  background: #f9f9f9;
+}
+
+.t-line-event {
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.t-line-event:hover {
+  opacity: 0.8;
+}
+
+.t-ether {
+  cursor: crosshair;
+}
+
+.t-ether:hover {
+  cursor: text;
 }

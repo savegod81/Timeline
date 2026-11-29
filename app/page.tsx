@@ -1,69 +1,175 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { useState, useEffect } from 'react';
+import { CreateEventModal } from '@/components/modals/CreateEventModal';
+import { EditEventModal } from '@/components/modals/EditEventModal';
+import { TimelineWrapper } from '@/components/Timeline/TimelineWrapper';
+import { EventFilters } from '@/components/filters/EventFilters';
+import type { Event } from '@/types';
+
+// No auth — use a fixed userId for all data.
+const CURRENT_USER_ID = 'user-000000000001';
+
+export default function TimelinePage() {
+  const [events, setEvents] = useState<Event[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [filters, setFilters] = useState<{
+    searchTerm?: string;
+    categoryId?: string;
+  }>({});
+
+  const loadEvents = async () => {
+    setEventsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (filters.searchTerm) params.append('search', filters.searchTerm);
+      if (filters.categoryId) params.append('categoryId', filters.categoryId);
+
+      const response = await fetch(`/api/events?${params.toString()}`);
+      if (response.ok) {
+        const data = await response.json();
+        setEvents(data.events);
+      }
+    } catch (error) {
+      console.error('Error loading events:', error);
+    } finally {
+      setEventsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadEvents();
+  }, [filters]);
+
+  const handleDateClick = (date: Date) => {
+    setSelectedDate(date);
+    setCreateModalOpen(true);
+  };
+
+  const handleEventClick = (event: Event) => {
+    setSelectedEvent(event);
+    setCreateModalOpen(false);
+  };
+
+  const handleCreateEvent = async (eventData: any) => {
+    try {
+      const response = await fetch('/api/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(eventData),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        loadEvents();
+      } else {
+        const error = await response.json();
+        alert(error.error || 'Failed to create event');
+      }
+    } catch (error) {
+      console.error('Error creating event:', error);
+      alert('Failed to create event');
+    }
+  };
+
+  const handleUpdateEvent = async (eventData: any) => {
+    if (!selectedEvent) return;
+
+    try {
+      const response = await fetch(`/api/events/${selectedEvent.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(eventData),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        loadEvents();
+        setEditModalOpen(false);
+      } else {
+        const error = await response.json();
+        alert(error.error || 'Failed to update event');
+      }
+    } catch (error) {
+      console.error('Error updating event:', error);
+      alert('Failed to update event');
+    }
+  };
+
+  const handleDeleteEvent = async (event: Event) => {
+    if (!confirm('Are you sure you want to delete this event?')) return;
+
+    try {
+      const response = await fetch(`/api/events/${event.id}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        loadEvents();
+      } else {
+        const error = await response.json();
+        alert(error.error || 'Failed to delete event');
+      }
+    } catch (error) {
+      console.error('Error deleting event:', error);
+      alert('Failed to delete event');
+    }
+  };
+
+  const handleFilterChange = (newFilters: { searchTerm?: string; categoryId?: string }) => {
+    setFilters(newFilters);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="min-h-screen flex flex-col">
+      <div className="bg-white border-b border-gray-200 p-4">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <h1 className="text-2xl font-semibold">Timeline Event Manager</h1>
+          <button
+            onClick={() => { setEvents([]); loadEvents(); }}
+            className="px-4 py-2 border border-blue-600 text-blue-600 rounded hover:bg-blue-50"
+          >
+            Refresh Data
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 p-4">
+        <div className="w-full">
+          <EventFilters onFilterChange={handleFilterChange} />
+
+          <TimelineWrapper
+            events={events}
+            onDateClick={handleDateClick}
+            onEventClick={handleEventClick}
+            onEventCreate={handleCreateEvent}
+            onEventUpdate={handleUpdateEvent}
+            onEventDelete={handleDeleteEvent}
+          />
+        </div>
+      </div>
+
+      {createModalOpen && (
+        <CreateEventModal
+          isOpen={createModalOpen}
+          onClose={() => setCreateModalOpen(false)}
+          onSave={handleCreateEvent}
+          defaultDate={selectedDate}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      )}
+
+      {editModalOpen && selectedEvent && (
+        <EditEventModal
+          isOpen={editModalOpen}
+          onClose={() => setEditModalOpen(false)}
+          onSave={handleUpdateEvent}
+          event={selectedEvent}
+        />
+      )}
     </div>
   );
 }
