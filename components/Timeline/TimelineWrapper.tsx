@@ -107,107 +107,84 @@ export function TimelineWrapper({ events, onDateClick }: TimelineWrapperProps) {
     eventsRef.current.forEach((ev) => {
       const start = new Date(ev.startDate);
       const end = ev.endDate ? new Date(ev.endDate) : start;
-      source.add(new T.DefaultEventSource.Event(
+      const isOneDayEvent = start.toDateString() === end.toDateString();
+      const color = ev.category?.color || '#45B7D1';
+
+      // Create event with inline style based on event type
+      const event = new T.DefaultEventSource.Event(
         start, end, null, null, false,
         ev.title || '', ev.description || '',
-        '', '', '', ev.category?.color || null, null,
-      ));
-    });
+        '', '', '', color, null
+      );
 
-    // Add custom decorator after events are added
-    tl.ready = function () {
-      const band = tl.getBand(0);
-      if (!band) return;
+      // Override the decorate method for custom rendering
+      const originalDecorate = event.decorate.bind(event);
+      event.decorate = function (canvas: HTMLCanvasElement, id: string) {
+        const ctx = canvas.getContext('2d');
+        if (!ctx || !event) return;
 
-      // Custom paint function for cubism-style events
-      const originalPaint = band.eventPainter.paintEvents.bind(band.eventPainter);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      band.eventPainter.paintEvents = function (ctx: CanvasRenderingContext2D, time: any, visibleArea: any) {
-        // First call default painting
-        originalPaint(ctx, time, visibleArea);
+        if (isOneDayEvent) {
+          // One-day event: red bubble
+          const centerY = canvas.height / 2;
+          const pixelBound0 = event.getPixelBound(0);
+          const pixelBound1 = event.getPixelBound(1);
+          const left = pixelBound0 ? pixelBound0.left : 0;
+          const right = pixelBound1 ? pixelBound1.right : canvas.width;
+          const radius = Math.max(10, (right - left) / 2 + 4);
 
-        // Then overlay custom styling
-        const events = this.getEventSource().getEvents();
-        for (let i = 0; i < events.length; i++) {
-          const event = events[i];
-          if (!event || !event.getStart() || !event.getEnd()) continue;
+          ctx.beginPath();
+          ctx.arc(centerY, centerY, radius, 0, Math.PI * 2);
+          ctx.fillStyle = '#FF6B6B';
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
 
-          const left = event.getPixelBound(0).left;
-          const right = event.getPixelBound(1).right;
-          const width = right - left;
-          const height = ctx.canvas.height || 50;
-          const centerY = height / 2;
+          // Title text if space allows
+          const title = event.getTitle() || '';
+          if (radius > 12 && title) {
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 10px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const shortTitle = title.substring(0, 8);
+            ctx.fillText(shortTitle, centerY, centerY);
+          }
+        } else {
+          // Duration event: colored bar
+          const pixelBound0 = event.getPixelBound(0);
+          const pixelBound1 = event.getPixelBound(1);
+          const bounds = pixelBound0 ? pixelBound0.left : 0;
+          const right = pixelBound1 ? pixelBound1.right : canvas.width;
+          const width = right - bounds;
+          const centerY = canvas.height / 2;
+          const barHeight = Math.min(30, canvas.height * 0.6);
 
-          const startDate = new Date(event.getStart());
-          const endDate = new Date(event.getEnd());
-          const isOneDayEvent = startDate.toDateString() === endDate.toDateString();
-          const title = event.getTitle();
-          const color = event.getColor() || '#45B7D1';
+          ctx.beginPath();
+          ctx.roundRect(bounds, centerY - barHeight / 2, width, barHeight, 4);
+          ctx.fillStyle = color;
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
 
-          if (isOneDayEvent) {
-            // One-day event: red bubble
-            const radius = Math.max(8, width / 2);
-            ctx.beginPath();
-            ctx.arc(left + width / 2, centerY, radius, 0, Math.PI * 2);
-            ctx.fillStyle = '#FF6B6B';
-            ctx.fill();
-            ctx.strokeStyle = '#fff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Title text
-            if (width > 50 && title) {
-              ctx.fillStyle = '#fff';
-              ctx.font = 'bold 11px Arial';
-              ctx.textAlign = 'center';
-              ctx.fillText(title.substring(0, 12), left + width / 2, centerY + 4);
-            }
-          } else {
-            // Duration event: blue bar
-            const barHeight = Math.min(20, height * 0.6);
-            ctx.beginPath();
-            ctx.roundRect(left, centerY - barHeight / 2, width, barHeight, 5);
-            ctx.fillStyle = color;
-            ctx.fill();
-            ctx.strokeStyle = '#fff';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Title text
-            if (width > 60 && title) {
-              ctx.fillStyle = '#fff';
-              ctx.font = 'bold 11px Arial';
-              ctx.textAlign = 'center';
-              ctx.fillText(title.substring(0, 20), left + width / 2, centerY + 4);
-            }
+          // Title text if space allows
+          const title = event.getTitle() || '';
+          if (width > 50 && title) {
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 10px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const shortTitle = title.substring(0, 12);
+            ctx.fillText(shortTitle, bounds + width / 2, centerY);
           }
         }
       };
 
-      // Also update the context for overview band
-      const overviewBand = tl.getBand(1);
-      if (overviewBand) {
-        const overviewPaint = overviewBand.eventPainter.paintEvents.bind(overviewBand.eventPainter);
-        overviewBand.eventPainter.paintEvents = function (ctx: CanvasRenderingContext2D, time: any, visibleArea: any) {
-          overviewPaint(ctx, time, visibleArea);
-          // Simplified version for overview
-          const events = this.getEventSource().getEvents();
-          for (let i = 0; i < events.length; i++) {
-            const event = events[i];
-            if (!event || !event.getStart() || !event.getEnd()) continue;
-            const left = event.getPixelBound(0).left;
-            const right = event.getPixelBound(1).right;
-            const width = right - left;
-            if (width > 2) {
-              ctx.beginPath();
-              ctx.roundRect(left, 5, width, 35, 5);
-              ctx.fillStyle = event.getColor() || '#45B7D1';
-              ctx.fill();
-            }
-          }
-        };
-      }
-    };
+      source.add(event);
+    });
 
     tl.paint();
   }, []);
